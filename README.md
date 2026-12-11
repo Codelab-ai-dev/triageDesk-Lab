@@ -205,6 +205,40 @@ docker compose exec frontend npm audit
 > root. Recreate it once with `docker compose rm -sf frontend` and then
 > `docker volume rm triagedesk_frontend_node_modules`.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` (workflow `CI`, job `compose`) runs on every pull
+request and on pushes to `main`. It uses only Docker Compose, like local
+development, and runs these steps in order; any failure fails the job:
+
+1. `scripts/ci-env.sh` builds `.env` from `.env.example`, replacing every
+   `*_PASSWORD`, `*_SECRET_KEY` and `*_TOKEN` with a random value (masked in
+   the log).
+2. `docker compose config --quiet`, `docker compose build`, then
+   `docker compose up -d --wait db backend`.
+3. Backend: `manage.py check`, `makemigrations --check --dry-run`,
+   `manage.py test`, `ruff check .`, `ruff format --check .`.
+4. Frontend (`run --rm --no-deps`): `npm run check`, `npm run lint`,
+   `npm run build`.
+5. On failure the Compose logs are printed; the stack is always removed
+   (`down -v`).
+
+Reproduce locally with the same commands, using a scratch checkout or a
+project name so your own stack is untouched:
+
+```sh
+./scripts/ci-env.sh                     # refuses to overwrite an existing .env
+docker compose -p ci up -d --build --wait db backend
+docker compose -p ci exec -T backend python manage.py test
+docker compose -p ci run --rm --no-deps frontend npm run check
+docker compose -p ci down -v
+```
+
+A failing run only *blocks a merge* if the `CI` check is required: a repository
+admin should enable branch protection on `main` and require the status check
+`Compose, backend and frontend`. This is a repository setting and is not
+configured by the workflow.
+
 ## Known limitations
 
 - **File events on macOS VMs.** Colima's default (`mountInotify: false`)
@@ -238,3 +272,8 @@ docker compose exec frontend npm audit
   inline style attributes need it. Scripts stay strict.
 - **Frontend runs the dev server.** A production image (`node build`) is out
   of scope; the build is only verified.
+- **CI scope and cost.** CI builds the images from scratch on each run (no
+  layer cache) and installs frontend dependencies with `npm ci`, so runs take a
+  few minutes. It does not run `npm audit`, deploy anything or test the
+  frontend dev server. The checkout is made world-writable inside the runner
+  so the unprivileged container users can write caches.
