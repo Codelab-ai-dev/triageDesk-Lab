@@ -4,6 +4,9 @@ Independent practice lab: a ticket triage app with a SvelteKit frontend, a
 Django backend and PostgreSQL. Docker is the only runtime: nothing is
 installed on the host besides Docker and Docker Compose.
 
+Contributing, human or AI: read [`AGENTS.md`](AGENTS.md) (also imported by
+[`CLAUDE.md`](CLAUDE.md)) for the workflow, Docker-only rules and PR conventions.
+
 | Service    | Image / base          | Host address (localhost only) |
 |------------|-----------------------|-------------------------------|
 | `frontend` | `node:24-alpine`      | http://127.0.0.1:5173         |
