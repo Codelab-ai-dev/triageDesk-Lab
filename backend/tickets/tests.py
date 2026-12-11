@@ -166,3 +166,8 @@ class TicketMigrationTests(TransactionTestCase):
                 "ticket_updated_after_created",
             }.issubset(constraints)
         )
+
+
+class CiFailureDemoTests(TestCase):
+    def test_deliberate_failure(self):
+        self.assertEqual(1, 2)
