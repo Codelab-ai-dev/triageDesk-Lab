@@ -40,3 +40,12 @@ class EnvHelperTests(SimpleTestCase):
     def test_env_int_rejects_garbage(self) -> None:
         with patch.dict(os.environ, {"N": "abc"}), self.assertRaises(ImproperlyConfigured):
             env_int("N", default=60)
+
+
+class ApiTokenSettingTests(SimpleTestCase):
+    def test_api_token_is_required_at_startup(self) -> None:
+        with patch.dict(os.environ, {}, clear=True), self.assertRaises(ImproperlyConfigured):
+            env_str("DJANGO_API_TOKEN")
+
+    def test_api_token_is_loaded_from_settings(self) -> None:
+        self.assertTrue(settings.API_TOKEN)

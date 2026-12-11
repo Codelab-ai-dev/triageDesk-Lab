@@ -51,6 +51,8 @@ def env_list(name: str, default: str = "") -> list[str]:
 SECRET_KEY = env_str("DJANGO_SECRET_KEY")
 DEBUG = env_bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
+# Shared secret the SvelteKit server presents as a Bearer token. Never logged.
+API_TOKEN = env_str("DJANGO_API_TOKEN")
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
@@ -111,8 +113,7 @@ CSRF_COOKIE_SECURE = not DEBUG
 
 REST_FRAMEWORK = {
     # Deny by default: every endpoint must opt in to public access explicitly.
-    # Authentication is chosen when the ticket API lands (TD-006).
-    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.SharedTokenAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
