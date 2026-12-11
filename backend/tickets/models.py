@@ -23,7 +23,7 @@ class Ticket(models.Model):
     Value rules (non-blank title, known priority and status) are enforced by
     database constraints as well as model validation, so they hold no matter
     how a row is written. Workflow rules such as allowed status transitions
-    belong to the service layer (TD-009), not to this model.
+    live in tickets/rules.py (TD-009), not in this model.
     """
 
     TITLE_MAX_LENGTH = 200

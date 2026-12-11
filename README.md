@@ -68,7 +68,8 @@ Django 5.2 LTS with Django REST Framework, in `backend/`:
 
 - `tickets/`: the ticket REST API under `/api/tickets/`, authenticated with a
   shared Bearer token (`DJANGO_API_TOKEN`). Contract, validation rules and
-  limitations: [docs/api.md](docs/api.md).
+  limitations: [docs/api.md](docs/api.md). Workflow and validation rules:
+  [docs/business-rules.md](docs/business-rules.md).
 
 On startup the container applies pending migrations (`migrate --noinput`)
 before starting `runserver`; Compose only starts it once the database is
@@ -117,7 +118,7 @@ model on a live database.
 - Default ordering is newest first, with `id` as tie-breaker so pages are
   stable. Indexes cover `status`, `priority`, `assignee` and that ordering.
 - Workflow rules (allowed status transitions, assignment rules) are not part
-  of the model; they come with TD-009.
+  of the model: [docs/business-rules.md](docs/business-rules.md).
 
 ### Configuration
 

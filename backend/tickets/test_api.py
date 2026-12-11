@@ -185,7 +185,7 @@ class CreateTests(ApiTestCase):
                 "title": "Disk full",
                 "description": "  keeps its whitespace  ",
                 "priority": "critical",
-                "status": "in_progress",
+                "status": "open",
                 "assignee": self.agent.pk,
             }
         )
@@ -194,7 +194,7 @@ class CreateTests(ApiTestCase):
         body = response.json()
         self.assertEqual(body["description"], "  keeps its whitespace  ")
         self.assertEqual(body["priority"], "critical")
-        self.assertEqual(body["status"], "in_progress")
+        self.assertEqual(body["status"], "open")
         self.assertEqual(body["assignee"], self.agent.pk)
         self.assertEqual(body["assignee_username"], "agent")
 
@@ -313,14 +313,14 @@ class UpdateTests(ApiTestCase):
     def test_put_replaces_provided_fields(self) -> None:
         response = self.put(
             self.ticket.pk,
-            {"title": " New title ", "priority": "high", "status": "resolved", "assignee": None},
+            {"title": " New title ", "priority": "high", "status": "closed", "assignee": None},
         )
 
         self.assertEqual(response.status_code, 200)
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.title, "New title")
         self.assertEqual(self.ticket.priority, "high")
-        self.assertEqual(self.ticket.status, "resolved")
+        self.assertEqual(self.ticket.status, "closed")
         self.assertIsNone(self.ticket.assignee)
         self.assertIsNone(response.json()["assignee_username"])
 
@@ -337,13 +337,6 @@ class UpdateTests(ApiTestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("title", response.json())
-
-    def test_status_can_be_set_freely(self) -> None:
-        # Transition rules are TD-009; for now any valid status is accepted.
-        for status in ("closed", "open", "resolved"):
-            with self.subTest(status=status):
-                response = self.patch(self.ticket.pk, {"status": status})
-                self.assertEqual(response.status_code, 200)
 
     def test_patch_changes_only_given_fields(self) -> None:
         response = self.patch(self.ticket.pk, {"priority": "critical"})
