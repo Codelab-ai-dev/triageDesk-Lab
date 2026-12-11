@@ -126,7 +126,7 @@ Settings come from environment variables (`.env`); see `.env.example`.
 | Variable               | Default        | Notes                                     |
 |------------------------|----------------|-------------------------------------------|
 | `DJANGO_SECRET_KEY`    | none, required | Startup fails if it is missing             |
-| `DJANGO_API_TOKEN`     | none, required | Bearer token for `/api/tickets/`; startup fails if it is missing |
+| `DJANGO_API_TOKEN`     | none, required | Bearer token for `/api/tickets/`; startup fails if it is missing or shorter than 32 characters |
 | `DJANGO_DEBUG`         | `false`        | Must be a boolean; invalid values fail     |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,backend` | Comma-separated             |
 | `DJANGO_LOG_LEVEL`     | `INFO`         |                                           |

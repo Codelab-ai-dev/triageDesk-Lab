@@ -20,6 +20,16 @@ def env_str(name: str) -> str:
     return value
 
 
+def env_secret(name: str, min_length: int = 32) -> str:
+    """A required secret that is long enough to resist guessing."""
+    value = env_str(name)
+    if len(value) < min_length:
+        raise ImproperlyConfigured(
+            f"Environment variable {name} must be at least {min_length} characters long."
+        )
+    return value
+
+
 def env_bool(name: str, default: bool = False) -> bool:
     value = os.environ.get(name)
     if value is None:
@@ -52,7 +62,7 @@ SECRET_KEY = env_str("DJANGO_SECRET_KEY")
 DEBUG = env_bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
 # Shared secret the SvelteKit server presents as a Bearer token. Never logged.
-API_TOKEN = env_str("DJANGO_API_TOKEN")
+API_TOKEN = env_secret("DJANGO_API_TOKEN")
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",

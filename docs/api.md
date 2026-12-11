@@ -13,7 +13,7 @@ Authorization: Bearer <DJANGO_API_TOKEN>
 ```
 
 - The token is the `DJANGO_API_TOKEN` environment variable. Django refuses to
-  start without it. Generate one with
+  start without it or if it is shorter than 32 characters. Generate one with
   `docker run --rm python:3.12-slim python -c "import secrets; print(secrets.token_urlsafe(50))"`.
 - It identifies the **SvelteKit server**, not a person. Browsers never call
   Django; the SvelteKit server holds the token and calls `http://backend:8000`
