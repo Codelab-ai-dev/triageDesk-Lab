@@ -1,0 +1,1 @@
+# Pinned Python dependencies. Django and DRF are added in TD-002.
