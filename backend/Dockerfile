@@ -3,15 +3,18 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_ROOT_USER_ACTION=ignore
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+# Hash-pinned dependencies: pip refuses any package that doesn't match.
+COPY requirements.txt requirements-dev.txt ./
+RUN pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+
+RUN useradd --create-home --uid 1000 app
+USER app
 
 EXPOSE 8000
 
-# Placeholder until TD-002 scaffolds Django: serves /app/public from the bind mount
-# so the port, health check and hot reload can be verified.
-CMD ["python", "-m", "http.server", "8000", "--bind", "0.0.0.0", "--directory", "/app/public"]
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
