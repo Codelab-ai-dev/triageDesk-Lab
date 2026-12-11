@@ -79,6 +79,14 @@ To also start the code from a known point, use
 has uncommitted or untracked changes or if the branch already exists, and it
 never resets, cleans or deletes anything.
 
+## Practice challenges
+
+Three independent, fictional exercises (guided, 60-minute and 45-minute) with a
+shared scoring rubric live in [`challenges/`](challenges/README.md). The starter
+is `main`; the folder holds requirements only, never solutions, and
+`scripts/check-challenges.sh` (run in CI) enforces that. Start one with
+`scripts/start-challenge.sh <name>` and `scripts/reset-workspace.sh`.
+
 ## Development workflow
 
 - **Hot reload**: `./backend` and `./frontend` are bind-mounted into `/app`, so
@@ -247,6 +255,8 @@ docker compose exec frontend npm audit
 request and on pushes to `main`. It uses only Docker Compose, like local
 development, and runs these steps in order; any failure fails the job:
 
+0. `scripts/check-challenges.sh` verifies that `challenges/` holds only Markdown
+   requirements (no code, solutions or hints in timed exercises).
 1. `scripts/ci-env.sh` builds `.env` from `.env.example`, replacing every
    `*_PASSWORD`, `*_SECRET_KEY` and `*_TOKEN` with a random value (masked in
    the log).

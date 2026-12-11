@@ -199,6 +199,9 @@ This lab hosts timed practice challenges (TD-014). While working on one:
 - **Never edit tests, rubric or grading material to make them pass.** Fix the
   code. If a test seems wrong, report it instead of changing it, unless the
   challenge says tests are yours to write.
+- **Practice challenges** live in `challenges/` (start with `challenges/README.md`
+  and the shared `challenges/RUBRIC.md`); `scripts/check-challenges.sh` keeps
+  code and solutions out of that folder.
 - **Disclose AI assistance** wherever the challenge requires it (for example
   in the PR or submission notes), and say what the AI did.
 - **Do not game the assessment:** no hard-coding expected outputs, no
