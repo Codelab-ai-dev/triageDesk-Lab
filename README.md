@@ -59,14 +59,24 @@ a clean slate.
 Django 5.2 LTS with Django REST Framework, in `backend/`:
 
 - `config/`: project settings, URLs, WSGI/ASGI entry points.
-- `health/`: `GET /api/health/` returns `{"status": "ok"}`. It is the
-  container's liveness probe, so it is public and does not touch the database.
+- `health/`: public probes.
+  - `GET /api/health/` (liveness, used by the Compose health check) returns
+    `{"status": "ok"}` without touching the database.
+  - `GET /api/health/ready/` (readiness) runs `SELECT 1` against PostgreSQL
+    and returns `503 {"status": "unavailable"}` if that fails. Error details
+    are logged, never returned.
+
+On startup the container applies pending migrations (`migrate --noinput`)
+before starting `runserver`; Compose only starts it once the database is
+healthy.
 
 Common commands (all run in the container):
 
 ```sh
 docker compose exec backend python manage.py check
-docker compose exec backend python manage.py test
+docker compose exec backend python manage.py test          # uses a throwaway test_<db> database
+docker compose exec backend python manage.py makemigrations
+docker compose exec backend python manage.py migrate
 docker compose exec backend ruff check .
 docker compose exec backend ruff format --check .
 ```
@@ -81,6 +91,13 @@ Settings come from environment variables (`.env`); see `.env.example`.
 | `DJANGO_DEBUG`         | `false`        | Must be a boolean; invalid values fail     |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,backend` | Comma-separated             |
 | `DJANGO_LOG_LEVEL`     | `INFO`         |                                           |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | `db`, `5432` (set in Compose) | Docker DNS name of the database |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | from `.env` | Password required |
+| `DJANGO_DB_CONN_MAX_AGE` | `60`         | Seconds to keep connections open           |
+| `POSTGRES_SSLMODE`     | `prefer`       | libpq `sslmode`                            |
+
+The database is PostgreSQL only: every `POSTGRES_*` connection variable is
+required and Django refuses to start without it. There is no SQLite fallback.
 
 ### Security defaults
 
@@ -93,6 +110,9 @@ Settings come from environment variables (`.env`); see `.env.example`.
 - Requests with a `Host` outside `DJANGO_ALLOWED_HOSTS` are rejected.
 - The container runs as an unprivileged user (`app`, uid 1000).
 - Dependencies are installed with `pip --require-hashes`.
+- Secrets reach the container only as runtime environment variables. They
+  are not in the image or in git, and `.env` is excluded from the build
+  context.
 
 ### Updating Python dependencies
 
@@ -158,8 +178,16 @@ docker compose exec frontend npm audit
   clients). Remove the `ports` entry from `db` if you don't need it.
 - **Credentials** in `.env` are for local development only; `.env` is
   git-ignored.
-- **No database configured yet.** `DATABASES` is empty until TD-004, so
-  anything that touches the ORM fails. There is no SQLite fallback.
+- **Changing `POSTGRES_PASSWORD` later.** PostgreSQL applies it only when
+  the `postgres_data` volume is first created. To change it afterwards,
+  update the role too:
+  `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "ALTER ROLE \"$POSTGRES_USER\" PASSWORD '"'"'$POSTGRES_PASSWORD'"'"';"'`
+  (run it after restarting `db` with the new `.env`).
+- **Superuser database role.** The app connects with the role created by the
+  postgres image, which is a superuser (also needed to create the test
+  database). A least-privilege app role is a production concern.
+- **Automatic migrations on startup** suit a single-instance dev setup; with
+  several replicas they should run as a separate one-off step.
 - **Development server.** The backend runs `runserver`; a production server
   (e.g. gunicorn) and HTTPS settings (`SECURE_HSTS_SECONDS`,
   `SECURE_SSL_REDIRECT`) are out of scope. `check --deploy` reports only those

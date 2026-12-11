@@ -12,9 +12,12 @@ WORKDIR /app
 COPY requirements.txt requirements-dev.txt ./
 RUN pip install --require-hashes -r requirements.txt -r requirements-dev.txt
 
+COPY docker/dev-entrypoint.sh /usr/local/bin/dev-entrypoint
+
 RUN useradd --create-home --uid 1000 app
 USER app
 
 EXPOSE 8000
 
+ENTRYPOINT ["dev-entrypoint"]
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
