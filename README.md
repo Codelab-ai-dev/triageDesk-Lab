@@ -43,8 +43,41 @@ docker compose down    # remove containers and network, keep named volumes
 ```
 
 `docker compose down -v` also deletes the named volumes, which **erases the
-database** and the installed frontend dependencies. Use it only when you want
-a clean slate.
+database** and the installed frontend dependencies. Prefer
+`scripts/reset-workspace.sh` (see *Assessment reset*) for a clean slate.
+
+## Assessment reset
+
+For timed practice you can return the workspace to a known clean state:
+
+```sh
+scripts/reset-workspace.sh                         # asks you to type the project name
+scripts/reset-workspace.sh --yes-delete-all-data   # non-interactive (CI, scripts)
+```
+
+The script resolves the Compose project like Compose does
+(`COMPOSE_PROJECT_NAME` in the environment, then in `.env`, then the `name:` in
+`compose.yaml`), prints the containers, volumes and network it will delete, and
+asks for confirmation. Any other answer, an empty answer, EOF, or no terminal
+without the flag aborts with a non-zero exit code and deletes nothing. It works
+with `docker compose` or the standalone `docker-compose`.
+
+- **Deleted**: the containers, network and named volumes of that project only
+  (`postgres_data`: the database; `frontend_node_modules`), via
+  `down -v --remove-orphans`. No global prune, no pattern-based deletion.
+- **Then**: it rebuilds and starts the stack, waits until every service is
+  healthy and checks that all migrations are applied (empty database) and that
+  `node_modules` is installed.
+- **Preserved**: your working tree (including uncommitted edits), git
+  branches, `.env`, built images, and every other Compose project.
+- `stop`, `down` and restarts keep all data; only this reset (or a manual
+  `down -v`) deletes it.
+
+To also start the code from a known point, use
+`scripts/start-challenge.sh <name> [ref]`. It creates and switches to branch
+`challenge/<name>` from `ref` (default `main`). It refuses if the working tree
+has uncommitted or untracked changes or if the branch already exists, and it
+never resets, cleans or deletes anything.
 
 ## Development workflow
 
@@ -243,6 +276,14 @@ admin should enable branch protection on `main` and require the status check
 configured by the workflow.
 
 ## Known limitations
+
+- **Assessment reset scope.** It resets Docker data only. The code is your
+  responsibility: use `scripts/start-challenge.sh` or git. The reset
+  takes an image build plus a first start (database initialisation, migrations
+  and `npm ci` into the empty volume), roughly 15 to 20 seconds with cached
+  images and a warm network; it needs network access for `npm ci`. Anyone who can run Docker can run the reset: the confirmation
+  guards against mistakes, not against intent. The flag name is deliberate;
+  do not put it in shared aliases.
 
 - **File events on macOS VMs.** Colima's default (`mountInotify: false`)
   and some other Docker Desktop alternatives do not forward inotify events
