@@ -18,7 +18,7 @@ installed on the host besides Docker and Docker Compose.
 ## Startup
 
 ```sh
-cp .env.example .env            # then set POSTGRES_PASSWORD and DJANGO_SECRET_KEY
+cp .env.example .env            # then set POSTGRES_PASSWORD, DJANGO_SECRET_KEY, DJANGO_API_TOKEN
 docker compose config --quiet   # validate the configuration
 docker compose up -d --build    # build images and start in the background
 docker compose ps               # db and backend should report (healthy)
@@ -65,6 +65,10 @@ Django 5.2 LTS with Django REST Framework, in `backend/`:
   - `GET /api/health/ready/` (readiness) runs `SELECT 1` against PostgreSQL
     and returns `503 {"status": "unavailable"}` if that fails. Error details
     are logged, never returned.
+
+- `tickets/`: the ticket REST API under `/api/tickets/`, authenticated with a
+  shared Bearer token (`DJANGO_API_TOKEN`). Contract, validation rules and
+  limitations: [docs/api.md](docs/api.md).
 
 On startup the container applies pending migrations (`migrate --noinput`)
 before starting `runserver`; Compose only starts it once the database is
@@ -122,6 +126,7 @@ Settings come from environment variables (`.env`); see `.env.example`.
 | Variable               | Default        | Notes                                     |
 |------------------------|----------------|-------------------------------------------|
 | `DJANGO_SECRET_KEY`    | none, required | Startup fails if it is missing             |
+| `DJANGO_API_TOKEN`     | none, required | Bearer token for `/api/tickets/`; startup fails if it is missing or shorter than 32 characters |
 | `DJANGO_DEBUG`         | `false`        | Must be a boolean; invalid values fail     |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,backend` | Comma-separated             |
 | `DJANGO_LOG_LEVEL`     | `INFO`         |                                           |
@@ -136,7 +141,7 @@ required and Django refuses to start without it. There is no SQLite fallback.
 ### Security defaults
 
 - No fallback secret key, and `DEBUG` is off unless explicitly enabled.
-- DRF denies by default (`IsAuthenticated`, no authentication classes yet);
+- DRF denies by default (`IsAuthenticated` with Bearer-token authentication);
   public endpoints such as the health check opt in explicitly.
 - JSON-only renderers and parsers, so there's no browsable API.
 - `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: same-origin`

@@ -25,6 +25,7 @@ services:
     restart: unless-stopped
     environment:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set in .env (see .env.example)}
+      DJANGO_API_TOKEN: ${DJANGO_API_TOKEN:?DJANGO_API_TOKEN must be set in .env (see .env.example)}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
       POSTGRES_HOST: db

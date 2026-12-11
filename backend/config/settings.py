@@ -20,6 +20,16 @@ def env_str(name: str) -> str:
     return value
 
 
+def env_secret(name: str, min_length: int = 32) -> str:
+    """A required secret that is long enough to resist guessing."""
+    value = env_str(name)
+    if len(value) < min_length:
+        raise ImproperlyConfigured(
+            f"Environment variable {name} must be at least {min_length} characters long."
+        )
+    return value
+
+
 def env_bool(name: str, default: bool = False) -> bool:
     value = os.environ.get(name)
     if value is None:
@@ -51,6 +61,8 @@ def env_list(name: str, default: str = "") -> list[str]:
 SECRET_KEY = env_str("DJANGO_SECRET_KEY")
 DEBUG = env_bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
+# Shared secret the SvelteKit server presents as a Bearer token. Never logged.
+API_TOKEN = env_secret("DJANGO_API_TOKEN")
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
@@ -111,8 +123,7 @@ CSRF_COOKIE_SECURE = not DEBUG
 
 REST_FRAMEWORK = {
     # Deny by default: every endpoint must opt in to public access explicitly.
-    # Authentication is chosen when the ticket API lands (TD-006).
-    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.SharedTokenAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
