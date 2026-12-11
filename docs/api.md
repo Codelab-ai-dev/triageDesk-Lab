@@ -61,6 +61,19 @@ Trailing slashes are required. Other method/path combinations (for example
 PUT note: omitted optional fields keep their current value; they are **not**
 reset to defaults. Only `title` is mandatory.
 
+## Users
+
+`GET /api/users/` returns the **active** users, ordered by `username`, so a
+client can offer valid `assignee` ids. Same Bearer token as the ticket
+endpoints (`401` without it). Read-only: any other method on `/api/users/`
+returns `405`. Only `id` and `username` are exposed (no email, names or flags).
+
+```json
+[{"id": 1, "username": "ana"}, {"id": 2, "username": "bob"}]
+```
+
+There is no user management UI or API; see the README for how to create users.
+
 ## Writable fields and validation
 
 | Field         | Rule |
@@ -128,4 +141,4 @@ curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 - Single shared token, no per-user identity, no rotation mechanism and no
   rate limiting; the API must only be reachable from trusted servers.
 - No optimistic concurrency: concurrent updates are last-write-wins.
-- No endpoint lists users, so clients cannot yet discover valid `assignee` ids.
+- The user list is minimal on purpose: no search, pagination or write access, and every active user is returned.
