@@ -81,7 +81,29 @@ docker compose exec backend ruff check .
 docker compose exec backend ruff format --check .
 ```
 
-### Configuration
+### Ticket model
+
+`tickets.Ticket` (`backend/tickets/models.py`):
+
+| Field         | Type                         | Rules                                             |
+|---------------|------------------------------|---------------------------------------------------|
+| `title`       | varchar(200)                 | Required, must contain a non-whitespace character |
+| `description` | text                         | Optional, defaults to `""`                        |
+| `priority`    | `low`, `medium`, `high`, `critical` | Defaults to `medium`                       |
+| `status`      | `open`, `in_progress`, `resolved`, `closed` | Defaults to `open`                 |
+| `assignee`    | FK to the user model, nullable | Deleting the user unassigns the ticket (`SET_NULL`) |
+| `created_at`  | timestamptz                  | Set on insert                                     |
+| `updated_at`  | timestamptz                  | Set on every save, never earlier than `created_at` |
+
+- Value rules are PostgreSQL `CHECK` constraints, so they hold even for
+  writes that bypass Django. `full_clean()` reports the same rules as
+  validation errors.
+- Default ordering is newest first, with `id` as tie-breaker so pages are
+  stable. Indexes cover `status`, `priority`, `assignee` and that ordering.
+- Workflow rules (allowed status transitions, assignment rules) are not part
+  of the model; they come with TD-009.
+
+
 
 Settings come from environment variables (`.env`); see `.env.example`.
 
@@ -186,6 +208,9 @@ docker compose exec frontend npm audit
 - **Superuser database role.** The app connects with the role created by the
   postgres image, which is a superuser (also needed to create the test
   database). A least-privilege app role is a production concern.
+- **Default `auth.User` model.** Tickets reference `settings.AUTH_USER_MODEL`,
+  but the project does not define a custom user model. Switching later needs
+  a fresh database.
 - **Automatic migrations on startup** suit a single-instance dev setup; with
   several replicas they should run as a separate one-off step.
 - **Development server.** The backend runs `runserver`; a production server
