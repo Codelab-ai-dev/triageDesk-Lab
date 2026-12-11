@@ -32,6 +32,18 @@ def env_bool(name: str, default: bool = False) -> bool:
     raise ImproperlyConfigured(f"Environment variable {name} must be a boolean, got {value!r}.")
 
 
+def env_int(name: str, default: int) -> int:
+    value = os.environ.get(name)
+    if value is None or not value.strip():
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        raise ImproperlyConfigured(
+            f"Environment variable {name} must be an integer, got {value!r}."
+        ) from None
+
+
 def env_list(name: str, default: str = "") -> list[str]:
     return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
 
@@ -58,9 +70,24 @@ ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-# Configured in TD-004 (PostgreSQL via environment variables). Left empty on
-# purpose: there is no SQLite fallback.
-DATABASES: dict[str, dict[str, str]] = {}
+# PostgreSQL only. Every connection value is required, so a missing variable
+# fails at startup instead of silently falling back to another database.
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "HOST": env_str("POSTGRES_HOST"),
+        "PORT": env_str("POSTGRES_PORT"),
+        "NAME": env_str("POSTGRES_DB"),
+        "USER": env_str("POSTGRES_USER"),
+        "PASSWORD": env_str("POSTGRES_PASSWORD"),
+        "CONN_MAX_AGE": env_int("DJANGO_DB_CONN_MAX_AGE", default=60),
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {
+            "connect_timeout": 5,
+            "sslmode": os.environ.get("POSTGRES_SSLMODE", "prefer"),
+        },
+    }
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
