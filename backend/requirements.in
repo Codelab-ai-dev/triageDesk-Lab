@@ -1,0 +1,3 @@
+# Direct runtime dependencies. Compile to requirements.txt (see README).
+Django>=5.2,<5.3
+djangorestframework>=3.16,<4

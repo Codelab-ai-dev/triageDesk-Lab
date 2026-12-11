@@ -10,8 +10,8 @@ installed on the host besides Docker and Docker Compose.
 | `backend`  | `python:3.12-slim`    | http://127.0.0.1:8000         |
 | `db`       | `postgres:17-alpine`  | `127.0.0.1:5432`              |
 
-> The backend and frontend currently run placeholder servers. Django is
-> scaffolded in TD-002 and SvelteKit in TD-003.
+> The frontend still runs a placeholder server until SvelteKit is scaffolded
+> in TD-003.
 
 ## Requirements
 
@@ -21,7 +21,7 @@ installed on the host besides Docker and Docker Compose.
 ## Startup
 
 ```sh
-cp .env.example .env            # then set POSTGRES_PASSWORD
+cp .env.example .env            # then set POSTGRES_PASSWORD and DJANGO_SECRET_KEY
 docker compose config --quiet   # validate the configuration
 docker compose up -d --build    # build images and start in the background
 docker compose ps               # db and backend should report (healthy)
@@ -52,13 +52,66 @@ a clean slate.
   host edits are visible in the containers immediately.
 - **Named volumes**: `postgres_data` holds the database, `frontend_node_modules`
   holds `node_modules`. Both survive `stop`, `down` and image rebuilds.
-- **Dependencies**: Python packages are pinned in `backend/requirements.txt`
-  and installed into the image (rebuild with `docker compose build backend`
-  after changing it). npm packages install inside the container on startup.
+- **Dependencies**: npm packages install inside the container on startup.
   Run tools through the containers, e.g.
-  `docker compose exec frontend npm install <pkg>`.
+  `docker compose exec frontend npm install <pkg>`. Python dependencies are
+  described under *Backend*.
 - **Restart policy**: every service uses `restart: unless-stopped`; a crashed
   process is restarted, but a service you stopped stays stopped.
+
+## Backend
+
+Django 5.2 LTS with Django REST Framework, in `backend/`:
+
+- `config/`: project settings, URLs, WSGI/ASGI entry points.
+- `health/`: `GET /api/health/` returns `{"status": "ok"}`. It is the
+  container's liveness probe, so it is public and does not touch the database.
+
+Common commands (all run in the container):
+
+```sh
+docker compose exec backend python manage.py check
+docker compose exec backend python manage.py test
+docker compose exec backend ruff check .
+docker compose exec backend ruff format --check .
+```
+
+### Configuration
+
+Settings come from environment variables (`.env`); see `.env.example`.
+
+| Variable               | Default        | Notes                                     |
+|------------------------|----------------|-------------------------------------------|
+| `DJANGO_SECRET_KEY`    | none, required | Startup fails if it is missing             |
+| `DJANGO_DEBUG`         | `false`        | Must be a boolean; invalid values fail     |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,backend` | Comma-separated             |
+| `DJANGO_LOG_LEVEL`     | `INFO`         |                                           |
+
+### Security defaults
+
+- No fallback secret key, and `DEBUG` is off unless explicitly enabled.
+- DRF denies by default (`IsAuthenticated`, no authentication classes yet);
+  public endpoints such as the health check opt in explicitly.
+- JSON-only renderers and parsers, so there's no browsable API.
+- `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: same-origin`
+  headers; secure, HTTP-only cookies when `DEBUG` is off.
+- Requests with a `Host` outside `DJANGO_ALLOWED_HOSTS` are rejected.
+- The container runs as an unprivileged user (`app`, uid 1000).
+- Dependencies are installed with `pip --require-hashes`.
+
+### Updating Python dependencies
+
+Direct dependencies live in `requirements.in` (runtime) and
+`requirements-dev.in` (tools). The `.txt` files are hash-pinned locks
+generated with pip-tools in a throwaway container:
+
+```sh
+docker run --rm -v "$PWD/backend:/w" -w /w python:3.12-slim sh -c \
+  "pip install -q pip-tools \
+   && pip-compile --strip-extras --generate-hashes --allow-unsafe -o requirements.txt requirements.in \
+   && pip-compile --strip-extras --generate-hashes -o requirements-dev.txt requirements-dev.in"
+docker compose build backend
+```
 
 ## Known limitations
 
@@ -72,5 +125,11 @@ a clean slate.
   clients). Remove the `ports` entry from `db` if you don't need it.
 - **Credentials** in `.env` are for local development only; `.env` is
   git-ignored.
-- **Placeholder servers** have no application logic. Their only purpose is to
-  verify ports, health checks and bind mounts until TD-002 and TD-003 land.
+- **No database configured yet.** `DATABASES` is empty until TD-004, so
+  anything that touches the ORM fails. There is no SQLite fallback.
+- **Development server.** The backend runs `runserver`; a production server
+  (e.g. gunicorn) and HTTPS settings (`SECURE_HSTS_SECONDS`,
+  `SECURE_SSL_REDIRECT`) are out of scope. `check --deploy` reports only those
+  two warnings.
+- **Dev tools in the image.** `ruff` is installed in the same image as the app.
+- **Frontend placeholder** has no application logic until TD-003.
