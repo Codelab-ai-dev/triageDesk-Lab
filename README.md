@@ -115,7 +115,7 @@ model on a live database.
 - Workflow rules (allowed status transitions, assignment rules) are not part
   of the model; they come with TD-009.
 
-
+### Configuration
 
 Settings come from environment variables (`.env`); see `.env.example`.
 
