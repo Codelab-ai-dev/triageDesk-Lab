@@ -1,0 +1,8 @@
+{
+  "name": "triagedesk-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node placeholder.mjs"
+  }
+}
