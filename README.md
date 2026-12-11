@@ -10,9 +10,6 @@ installed on the host besides Docker and Docker Compose.
 | `backend`  | `python:3.12-slim`    | http://127.0.0.1:8000         |
 | `db`       | `postgres:17-alpine`  | `127.0.0.1:5432`              |
 
-> The frontend still runs a placeholder server until SvelteKit is scaffolded
-> in TD-003.
-
 ## Requirements
 
 - Docker Engine with the Compose v2 plugin (`docker compose`). The standalone
@@ -52,10 +49,8 @@ a clean slate.
   host edits are visible in the containers immediately.
 - **Named volumes**: `postgres_data` holds the database, `frontend_node_modules`
   holds `node_modules`. Both survive `stop`, `down` and image rebuilds.
-- **Dependencies**: npm packages install inside the container on startup.
-  Run tools through the containers, e.g.
-  `docker compose exec frontend npm install <pkg>`. Python dependencies are
-  described under *Backend*.
+- **Dependencies**: managed inside the containers; see *Backend* and
+  *Frontend*.
 - **Restart policy**: every service uses `restart: unless-stopped`; a crashed
   process is restarted, but a service you stopped stays stopped.
 
@@ -113,14 +108,52 @@ docker run --rm -v "$PWD/backend:/w" -w /w python:3.12-slim sh -c \
 docker compose build backend
 ```
 
+## Frontend
+
+SvelteKit with Svelte 5 (runes) and TypeScript in strict mode, in
+`frontend/`. The Vite dev server listens on port 5173 with hot module
+replacement. Common commands (all run in the container):
+
+```sh
+docker compose exec frontend npm run check    # svelte-check type check
+docker compose exec frontend npm run lint     # Prettier + ESLint
+docker compose exec frontend npm run format   # apply Prettier
+docker compose exec frontend npm run build    # production build (adapter-node)
+docker compose exec frontend npm audit
+```
+
+### Dependencies
+
+- Versions are exact (`save-exact=true`) and locked in `package-lock.json`.
+- On startup the container runs `npm ci` into the `frontend_node_modules`
+  volume, but only when `package-lock.json` has changed since the last
+  install.
+- Add a package with `docker compose exec frontend npm install -D <pkg>`.
+  `node_modules` never exists on the host.
+
+### Security defaults
+
+- Content Security Policy from SvelteKit (`csp` in `vite.config.ts`): no
+  inline scripts except SvelteKit's own, which get a nonce; no plugins
+  (`object-src 'none'`), no framing.
+- `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, COOP
+  and a restrictive `Permissions-Policy`, set in `src/hooks.server.ts`.
+- npm never runs dependency install scripts (`ignore-scripts=true`).
+- The container runs as the unprivileged `node` user.
+- `robots.txt` disallows crawling (internal tool).
+
+> Upgrading from TD-001: the old `frontend_node_modules` volume is owned by
+> root. Recreate it once with `docker compose rm -sf frontend` and then
+> `docker volume rm triagedesk_frontend_node_modules`.
+
 ## Known limitations
 
 - **File events on macOS VMs.** Colima's default (`mountInotify: false`)
   and some other Docker Desktop alternatives do not forward inotify events
   across bind mounts. File changes do propagate, but event-based watchers may
-  not see them. Django's `runserver` reloader polls, so it is unaffected; the
-  Vite dev server in TD-003 should set `server.watch.usePolling: true`, or
-  enable `mountInotify` in Colima.
+  not see them. Django's `runserver` reloader polls, and Vite is configured
+  with `server.watch.usePolling`, so both reload correctly at a small CPU
+  cost.
 - **Database port exposed to localhost** for local tooling (psql, GUI
   clients). Remove the `ports` entry from `db` if you don't need it.
 - **Credentials** in `.env` are for local development only; `.env` is
@@ -132,4 +165,9 @@ docker compose build backend
   `SECURE_SSL_REDIRECT`) are out of scope. `check --deploy` reports only those
   two warnings.
 - **Dev tools in the image.** `ruff` is installed in the same image as the app.
-- **Frontend placeholder** has no application logic until TD-003.
+- **Frontend host port.** Vite's HMR client assumes the page is served on
+  port 5173. If you change `FRONTEND_PORT`, set `server.hmr.clientPort` too.
+- **`style-src 'unsafe-inline'`** is allowed because Svelte transitions and
+  inline style attributes need it. Scripts stay strict.
+- **Frontend runs the dev server.** A production image (`node build`) is out
+  of scope; the build is only verified.
