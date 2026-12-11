@@ -81,6 +81,18 @@ docker compose exec backend ruff check .
 docker compose exec backend ruff format --check .
 ```
 
+### User model
+
+`accounts.User` (`AUTH_USER_MODEL`) extends Django's `AbstractUser` without
+changes for now, so fields can be added later without swapping the user
+model on a live database.
+
+> Upgrading an existing dev database from before TD-005: it was migrated with
+> `auth.User`, so it must be recreated once (it holds no app data yet):
+> `docker compose stop backend`, then
+> `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE \"$POSTGRES_DB\";" -c "CREATE DATABASE \"$POSTGRES_DB\" OWNER \"$POSTGRES_USER\";"'`,
+> then `docker compose up -d backend`.
+
 ### Ticket model
 
 `tickets.Ticket` (`backend/tickets/models.py`):
@@ -91,7 +103,7 @@ docker compose exec backend ruff format --check .
 | `description` | text                         | Optional, defaults to `""`                        |
 | `priority`    | `low`, `medium`, `high`, `critical` | Defaults to `medium`                       |
 | `status`      | `open`, `in_progress`, `resolved`, `closed` | Defaults to `open`                 |
-| `assignee`    | FK to the user model, nullable | Deleting the user unassigns the ticket (`SET_NULL`) |
+| `assignee`    | FK to `accounts.User`, nullable | Deleting the user unassigns the ticket (`SET_NULL`) |
 | `created_at`  | timestamptz                  | Set on insert                                     |
 | `updated_at`  | timestamptz                  | Set on every save, never earlier than `created_at` |
 
@@ -103,7 +115,7 @@ docker compose exec backend ruff format --check .
 - Workflow rules (allowed status transitions, assignment rules) are not part
   of the model; they come with TD-009.
 
-
+### Configuration
 
 Settings come from environment variables (`.env`); see `.env.example`.
 
@@ -208,9 +220,6 @@ docker compose exec frontend npm audit
 - **Superuser database role.** The app connects with the role created by the
   postgres image, which is a superuser (also needed to create the test
   database). A least-privilege app role is a production concern.
-- **Default `auth.User` model.** Tickets reference `settings.AUTH_USER_MODEL`,
-  but the project does not define a custom user model. Switching later needs
-  a fresh database.
 - **Automatic migrations on startup** suit a single-instance dev setup; with
   several replicas they should run as a separate one-off step.
 - **Development server.** The backend runs `runserver`; a production server
