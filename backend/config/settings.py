@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "django.contrib.auth",
     "rest_framework",
     "health",
+    "tickets",
 ]
 
 MIDDLEWARE = [
