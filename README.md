@@ -85,6 +85,24 @@ docker compose exec backend ruff check .
 docker compose exec backend ruff format --check .
 ```
 
+- `accounts/`: the custom user model, the shared-token authentication and a
+  read-only `GET /api/users/` (active users, `id` and `username`) used to pick
+  assignees. See [docs/api.md](docs/api.md).
+
+### Creating users
+
+There is no user UI. Create users (assignees) from the command line:
+
+```sh
+docker compose exec backend python manage.py createsuperuser
+# or, for a regular user without a password:
+docker compose exec backend python manage.py shell -c \
+  "from accounts.models import User; User.objects.create_user(username='ana', password=None)"
+```
+
+Only active users appear in the assignee list; deactivating a user removes
+them from it.
+
 ### User model
 
 `accounts.User` (`AUTH_USER_MODEL`) extends Django's `AbstractUser` without
@@ -181,6 +199,30 @@ docker compose exec frontend npm run build    # production build (adapter-node)
 docker compose exec frontend npm audit
 ```
 
+### Ticket dashboard
+
+Pages: `/` (ticket list), `/tickets/new` (create) and `/tickets/<id>` (view and
+edit). Forms are SvelteKit form actions: they work without JavaScript and
+`use:enhance` adds the pending state and in-place validation messages.
+
+- **The browser never talks to Django and never sees the token.** Server code
+  (`+page.server.ts` load functions and actions) calls `BACKEND_URL`
+  (`http://backend:8000`) with `DJANGO_API_TOKEN`. The client lives in
+  `src/lib/server/api.ts`; SvelteKit refuses to bundle anything under
+  `lib/server` or `$app/env/private` into browser code. Both variables are
+  declared in `src/env.ts` (this SvelteKit 3 release replaces
+  `$env/dynamic/private` with `defineEnvVars` and `$app/env/private`) and
+  `DJANGO_API_TOKEN` is required by `compose.yaml`.
+- Backend calls time out after 5 s. A network failure, timeout, 5xx or 401
+  shows a generic "service not available" page with a retry link; response
+  bodies and the token are never forwarded or logged. Only 400 validation
+  messages for known fields are shown, next to their field (`non_field_errors`
+  and similar appear in a summary at the top of the form).
+- Updates send a PATCH with only the fields that changed. Business rules
+  (status transitions, assignment) belong to the API (TD-009); the UI only
+  shows what it returns.
+- Ticket ids in URLs must be positive integers (`src/params`), otherwise 404.
+
 ### Dependencies
 
 - Versions are exact (`save-exact=true`) and locked in `package-lock.json`.
@@ -236,5 +278,12 @@ docker compose exec frontend npm audit
   port 5173. If you change `FRONTEND_PORT`, set `server.hmr.clientPort` too.
 - **`style-src 'unsafe-inline'`** is allowed because Svelte transitions and
   inline style attributes need it. Scripts stay strict.
+- **Dashboard scope.** No pagination, filtering or sorting (TD-008), no delete,
+  no authentication of people (the whole UI shares one API token), no
+  optimistic-concurrency check (last write wins), light theme only. Timestamps
+  are shown in UTC. The list loads every ticket.
+- **Dashboard checks.** Verified over HTTP and by code review; no automated
+  browser or screen-reader testing has been run yet, and there are no
+  frontend unit tests.
 - **Frontend runs the dev server.** A production image (`node build`) is out
   of scope; the build is only verified.
